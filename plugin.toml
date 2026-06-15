@@ -1,6 +1,6 @@
 id = "net.mallard.discworld-grouping"
 name = "Discworld Grouping"
-version = "0.2.2"
+version = "0.3.0"
 description = "A grouping panel showing group roster with HP/GP/shielding info."
 language = "lua"
 entry = "src/main.lua"
@@ -11,12 +11,23 @@ license = "MIT"
 
 [permissions]
 sends = true   # refresh button sends `gs` to the world
-# No `gmcp_access` — self-identity comes from discworld-vitals, which
-# mirrors `char.info` into the world var namespace (`char.info.<key>`)
-# and emits `net.mallard.discworld.char_info` on every frame.
+# char.info: subscribe for live updates of the player's capname (used
+# to name the self row in the roster). "char.info.*" is for gmcp.get()
+# at startup so we self-heal on plugin reload — the GMCP mirror retains
+# the last frame, and gmcp.get exact-path-matches against the manifest
+# globs whereas gmcp.on prefix-matches.
+#
+# This plugin used to read vitals' var/event mirror to avoid declaring
+# gmcp_access; that coupling broke on isolated reloads and load-order
+# races. Direct subscription is two extra lines for permanent
+# independence.
+gmcp_access = ["char.info", "char.info.*"]
 
 [worlds]
 match = ["discworld.starturtle.net:*"]
+
+[gmcp]
+advertise = ["char.info"]
 
 [panels.group]
 title              = "Group"

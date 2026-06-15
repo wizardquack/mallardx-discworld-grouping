@@ -73,31 +73,35 @@ end)
 panel:on_message("dismiss_invite", function() clear_invite() end)
 
 -- ---------------------------------------------------------------------
--- Authoritative self-name discovery via the char.info mirror.
+-- Authoritative self-name discovery from char.info.
 --
--- discworld-vitals owns the `char.info` GMCP subscription. It writes
--- each top-level scalar to a world var under `char.info.<key>` and
--- re-broadcasts the frame as `net.mallard.discworld.char_info`. We
--- subscribe to that event for live updates and read `capname` (title-
--- cased — matches wire form) out of the var store.
+-- We subscribe directly rather than reading discworld-vitals' var mirror
+-- so this plugin works standalone and survives isolated reloads / load-
+-- order races. char.info pushes are rare (login + occasional updates),
+-- so the cost of an extra subscriber is effectively zero.
 --
--- This runs before any verbose `group status` line for self could hit
--- the placeholder-promotion fallback in `on_status_other`, so the self
--- row carries its true name as soon as the user is logged in.
-local function apply_self_name_from_vars()
-  local name = vars.get("char.info.capname")
+-- `self_capname` is cached so the on_you_joined trigger below can apply
+-- it synchronously without re-reading the GMCP mirror on every group join.
+-- ---------------------------------------------------------------------
+
+local self_capname = nil
+
+local function apply_self_capname(name)
   if type(name) ~= "string" or name == "" then return end
+  self_capname = name
   roster.set_self_name(name)
   push_roster()
 end
 
-events.on("net.mallard.discworld.char_info", apply_self_name_from_vars)
+gmcp.on("char.info", function(_pkg, data)
+  if type(data) == "table" then apply_self_capname(data.capname) end
+end)
 
--- Startup hydration. On plugin reload mid-session — or if vitals loaded
--- first and emitted its broadcast before our events.on registered above —
--- the live event won't fire again. Read the var directly; vitals' mirror
--- is process-global and survives this plugin's reload independently.
-apply_self_name_from_vars()
+-- Startup hydration. gmcp.on doesn't replay frames pushed before
+-- registration, so on plugin reload mid-session we'd be stuck on the
+-- "You" placeholder until Discworld next bumped char.info — which may
+-- be never. The GMCP mirror retains the last value across plugin reloads.
+apply_self_capname(gmcp.get("char.info.capname"))
 
 -- ---------------------------------------------------------------------
 -- Cross-plugin events — shield state from discworld-magic.
@@ -145,20 +149,14 @@ end)
 
 -- You joined: [groupname] You have joined the group.
 --
--- char.info almost always lands at login — long before the user
--- creates or joins a group — so by the time on_you_joined fires the
--- self row's true name is already cached in the var store (written
--- there by discworld-vitals). Read it back and apply it immediately so
--- the row starts out named (without this, the event subscriber above
--- no-ops at login because there's no self row yet, and the panel sits
--- on the "You" placeholder until the next char.info push that may
--- never come).
+-- char.info almost always lands at login — long before the user creates
+-- or joins a group — so by the time on_you_joined fires, self_capname
+-- is already cached from the gmcp subscription/hydration above. The live
+-- char.info handler can't name the row itself (there's no self row at
+-- login time), so we apply the cached name here when the row is born.
 mud.trigger([==[^\[([^\]]+)\] You have joined the group\.$]==], function(m)
   roster.on_you_joined(m[1] or "")
-  local capname = vars.get("char.info.capname")
-  if type(capname) == "string" and capname ~= "" then
-    roster.set_self_name(capname)
-  end
+  if self_capname then roster.set_self_name(self_capname) end
   clear_invite()
   push_roster()
 end)
