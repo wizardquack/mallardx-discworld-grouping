@@ -9,6 +9,12 @@ local group_module = require("group")
 local panel  = mud.panel("group")
 local roster = group_module.make()
 
+-- Opt out of the restart-on-settings-change default. Our only setting
+-- (invite_sound) is read inline at the toast site, so the next invite
+-- picks up the new value automatically — no restart needed, and skipping
+-- it preserves the in-memory roster across edits.
+settings.on("change", function() end)
+
 -- ---------------------------------------------------------------------
 -- Iframe bridge — push a fresh full-roster snapshot on every change
 -- and on iframe `ready`. iframe → Lua `refresh` triggers `mud.send("gs")`.
