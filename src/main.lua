@@ -84,12 +84,20 @@ panel:on_message("dismiss_invite", function() clear_invite() end)
 -- This runs before any verbose `group status` line for self could hit
 -- the placeholder-promotion fallback in `on_status_other`, so the self
 -- row carries its true name as soon as the user is logged in.
-events.on("net.mallard.discworld.char_info", function()
+local function apply_self_name_from_vars()
   local name = vars.get("char.info.capname")
   if type(name) ~= "string" or name == "" then return end
   roster.set_self_name(name)
   push_roster()
-end)
+end
+
+events.on("net.mallard.discworld.char_info", apply_self_name_from_vars)
+
+-- Startup hydration. On plugin reload mid-session — or if vitals loaded
+-- first and emitted its broadcast before our events.on registered above —
+-- the live event won't fire again. Read the var directly; vitals' mirror
+-- is process-global and survives this plugin's reload independently.
+apply_self_name_from_vars()
 
 -- ---------------------------------------------------------------------
 -- Cross-plugin events — shield state from discworld-magic.
