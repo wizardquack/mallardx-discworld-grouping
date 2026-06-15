@@ -43,6 +43,36 @@ panel:on_message("refresh_shields", function()
 end)
 
 -- ---------------------------------------------------------------------
+-- Group invitation toast.
+--
+-- The wire line carries both the inviter's full title and the literal
+-- join target ("Use \"group join <target>\" to join."). We parse both
+-- and post `invite` to the panel; the panel pins a toast at the bottom
+-- with an Accept button that round-trips back here. The server gives
+-- the user 120s to accept, so the panel auto-dismisses on that same
+-- budget.
+-- ---------------------------------------------------------------------
+local INVITE_TIMEOUT_SECONDS = 120
+local pending_invite_target = nil
+
+local function clear_invite()
+  if pending_invite_target ~= nil then
+    pending_invite_target = nil
+    panel:post("invite_clear", {})
+  end
+end
+
+panel:on_message("accept_invite", function(d)
+  local target = (type(d) == "table" and type(d.target) == "string" and d.target ~= "")
+    and d.target or pending_invite_target
+  if not target or target == "" then return end
+  mud.send("group join " .. target)
+  clear_invite()
+end)
+
+panel:on_message("dismiss_invite", function() clear_invite() end)
+
+-- ---------------------------------------------------------------------
 -- Authoritative self-name discovery via the char.info mirror.
 --
 -- discworld-vitals owns the `char.info` GMCP subscription. It writes
@@ -121,12 +151,14 @@ mud.trigger([==[^\[([^\]]+)\] You have joined the group\.$]==], function(m)
   if type(capname) == "string" and capname ~= "" then
     roster.set_self_name(capname)
   end
+  clear_invite()
   push_roster()
 end)
 
 -- You left: [groupname] You have left the group.
 mud.trigger([==[^\[([^\]]+)\] You have left the group\.$]==], function()
   roster.on_you_left()
+  clear_invite()
   push_roster()
 end)
 
@@ -176,6 +208,38 @@ mud.trigger(
   function(m)
     roster.on_status_ghost(m[1] or "")
     push_roster()
+  end)
+
+-- Group invitation. Wire form (single line at cols=999):
+--   You have been invited by <Title Name> to join his/her group called
+--   '<group-name>'.  You have 120 seconds to join the group before the
+--   invitation is withdrawn.  Use "group join <target>" to join.
+--
+-- We need both halves: the title (display) and the target (the literal
+-- word the server matches after "group join"). The title can include
+-- prefixes/suffixes (e.g. "Terrible Kiki totally") so we don't try to
+-- derive the join target from it — we read it back out of the
+-- server-suggested command at the tail of the line.
+--
+-- Optional chime gated by the `invite_sound` setting; the toast always
+-- shows. `.+?` is non-greedy so the leading capture stops at the first
+-- " to join" rather than swallowing past the group-called clause.
+mud.trigger(
+  [==[^You have been invited by (.+?) to join .+? group called '.+?'\..+Use "group join (\w+)" to join\.]==],
+  function(m)
+    local inviter = m:raw(1) or ""
+    local raw_target = m:raw(2)
+    local target = (raw_target and raw_target:lower()) or ""
+    if target == "" then return end
+    pending_invite_target = target
+    panel:post("invite", {
+      inviter    = inviter,
+      target     = target,
+      timeout_ms = INVITE_TIMEOUT_SECONDS * 1000,
+    })
+    if settings.get("invite_sound") then
+      mud.play_sound("mallard:chime-high")
+    end
   end)
 
 -- Verbose `group status` banner: leading spaces, run of `+`, then

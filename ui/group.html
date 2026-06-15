@@ -33,5 +33,16 @@
     <p class="empty" id="empty">Not in a group.</p>
     <ul class="roster" id="roster"></ul>
   </main>
+  <div class="invite-toast" id="invite-toast" hidden>
+    <div class="invite-toast-msg">
+      Invitation from <span class="invite-toast-name" id="invite-name"></span>
+    </div>
+    <div class="invite-toast-actions">
+      <button class="invite-toast-accept" id="invite-accept" type="button"
+              title="Send: group join …">Accept</button>
+      <button class="invite-toast-dismiss" id="invite-dismiss" type="button"
+              aria-label="Dismiss invitation" title="Dismiss">×</button>
+    </div>
+  </div>
 </body>
 </html>

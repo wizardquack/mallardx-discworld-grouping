@@ -23,3 +23,9 @@ title              = "Group"
 entry              = "ui/group.html"
 default_dock       = "right"
 default_size       = { width = 240, height = 320 }
+
+[settings.invite_sound]
+type = "bool"
+default = false
+label = "Group-invite sound"
+description = "Play the mallard:chime-high chime when another player invites you to join their group."

@@ -9,6 +9,10 @@ const refreshEl        = document.getElementById("refresh");
 const refreshShieldsEl = document.getElementById("refresh-shields");
 const emptyEl          = document.getElementById("empty");
 const rosterEl         = document.getElementById("roster");
+const inviteToastEl    = document.getElementById("invite-toast");
+const inviteNameEl     = document.getElementById("invite-name");
+const inviteAcceptEl   = document.getElementById("invite-accept");
+const inviteDismissEl  = document.getElementById("invite-dismiss");
 
 function hpClass(hp) {
   if (hp === null || hp === undefined) return "";
@@ -184,6 +188,54 @@ refreshShieldsEl.addEventListener("click", () => {
 });
 
 panel.on("roster", (payload) => render(payload));
+
+// --- Invitation toast ---------------------------------------------------
+// Lua sends one `invite` message per incoming group invitation, carrying
+// the inviter title (display) and the join target (the wire-form word the
+// server expects after "group join"). `invite_clear` cancels the toast —
+// fired on accept, dismiss, server timeout, or when the user joins by any
+// other means.
+let inviteTarget    = null;
+let inviteTimeoutId = null;
+
+function clearInviteTimeout() {
+  if (inviteTimeoutId !== null) {
+    clearTimeout(inviteTimeoutId);
+    inviteTimeoutId = null;
+  }
+}
+
+function hideInvite() {
+  clearInviteTimeout();
+  inviteTarget = null;
+  inviteToastEl.hidden = true;
+}
+
+function showInvite(payload) {
+  if (!payload || typeof payload !== "object") return;
+  clearInviteTimeout();
+  inviteTarget = payload.target || null;
+  inviteNameEl.textContent = payload.inviter || "?";
+  inviteToastEl.hidden = false;
+  const ms = Number(payload.timeout_ms);
+  if (Number.isFinite(ms) && ms > 0) {
+    inviteTimeoutId = setTimeout(() => hideInvite(), ms);
+  }
+}
+
+inviteAcceptEl.addEventListener("click", () => {
+  if (!inviteTarget) return;
+  panel.post("accept_invite", { target: inviteTarget });
+  hideInvite();
+});
+
+inviteDismissEl.addEventListener("click", () => {
+  panel.post("dismiss_invite", {});
+  hideInvite();
+});
+
+panel.on("invite",       (payload) => showInvite(payload));
+panel.on("invite_clear", ()        => hideInvite());
 
 // Tell Lua we're mounted; expect a fresh roster push back.
 panel.post("ready", {});

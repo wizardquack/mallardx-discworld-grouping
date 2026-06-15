@@ -178,3 +178,56 @@ body {
 .chip.tpa-60  { color: var(--tpa-60-fg);  background: var(--tpa-60-bg);  border-color: var(--tpa-60-bg);  }
 .chip.tpa-40  { color: var(--tpa-40-fg);  background: var(--tpa-40-bg);  border-color: var(--tpa-40-bg);  }
 .chip.tpa-20  { color: var(--tpa-20-fg);  background: var(--tpa-20-bg);  border-color: var(--tpa-20-bg);  }
+
+/* ===== Invitation toast =====
+   Pinned to the bottom of the panel — `body` is flex-column so this card
+   sits below the scrolling `.body` without overlaying any roster row. */
+.invite-toast {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  background: var(--header-bg);
+  border-top: 1px solid var(--border);
+}
+.invite-toast[hidden] { display: none; }
+.invite-toast-msg {
+  flex: 1;
+  min-width: 0;
+  color: var(--fg);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.invite-toast-name { font-weight: bold; color: var(--self-tag); }
+.invite-toast-actions { display: flex; gap: 4px; }
+.invite-toast-accept {
+  appearance: none;
+  background:   color-mix(in srgb, var(--ansi-10, #4ade80) 28%, transparent);
+  border: 1px solid color-mix(in srgb, var(--ansi-10, #4ade80) 55%, transparent);
+  color: var(--fg);
+  border-radius: 3px;
+  cursor: pointer;
+  font: inherit;
+  padding: 2px 8px;
+}
+.invite-toast-accept:hover {
+  background: color-mix(in srgb, var(--ansi-10, #4ade80) 45%, transparent);
+}
+.invite-toast-dismiss {
+  appearance: none;
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  color: var(--muted);
+  cursor: pointer;
+  font: 14px/1 ui-monospace, monospace;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.invite-toast-dismiss:hover { background: var(--border); color: var(--fg); }
