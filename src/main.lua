@@ -242,6 +242,19 @@ mud.trigger(
     end
   end)
 
+-- Make the suggested `group join <name>` command at the tail of the
+-- invitation line clickable, so accepting from the game output (instead
+-- of the panel toast) is also a single click. The clicked span sends
+-- the same command verbatim.
+mud.replace(
+  [[^(.+Use ")(group join \w+)(" to join\.)$]],
+  function(m)
+    return mud.span(m[1])
+      .. mud.span(m[2], { send = m[2] })
+      .. mud.span(m[3])
+  end
+)
+
 -- Verbose `group status` banner: leading spaces, run of `+`, then
 -- `|<group-name>|`, then more `+`. Mallard advertises cols=999 over
 -- NAWS so this banner arrives as a single un-wrapped line.
