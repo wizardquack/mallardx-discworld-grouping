@@ -58,9 +58,8 @@ function M.make()
   end
 
   -- Idempotent member-add. Skips if `player` already matches a roster
-  -- row by exact name. Used by `on_other_joined` (a join event) and by
-  -- `on_shield_cleared` (a `group shields` arcane header), so a
-  -- shields-first refresh still surfaces every group member.
+  -- row by exact name. Used by `on_other_joined` (a join event) and
+  -- the public `roster.ensure_member` shim.
   local function ensure_member(player)
     if type(player) ~= "string" or player == "" then return end
     if find_index(roster.members, player) then return end
@@ -134,13 +133,12 @@ function M.make()
   -- row: transfer that row's shield state to SELF_KEY, then drop the
   -- row. Called after a self-row rename in on_status_self.
   --
-  -- This handles the order: `Arcane protection for Quack:-` lands
-  -- before we know the user is Quack (no char.info yet, or it hasn't
-  -- arrived in time), so on_shield_cleared falls through to
-  -- ensure_member and adds a stranger "Quack" row with shields under
-  -- the "Quack" key. Once gsb arrives and the self row gets renamed
-  -- to "Quack", that stranger row is unambiguously the user — fold
-  -- it in instead of leaving a duplicate.
+  -- Defensive against the cold-start race where a per-member handler
+  -- creates a stranger row under the user's canonical name before
+  -- char.info has landed (e.g. on_status_ghost has no "You"-placeholder
+  -- fast-path). Once gsb arrives and the self row gets renamed, that
+  -- stranger row is unambiguously the user — fold it in instead of
+  -- leaving a duplicate.
   local function absorb_duplicate_into_self(canonical)
     if type(canonical) ~= "string" or canonical == "" then return end
     for i = #roster.members, 2, -1 do
@@ -186,8 +184,8 @@ function M.make()
     end
     -- Canonicalise the wire name so the self row matches the same
     -- form shield events and other-row writes use. Then collapse any
-    -- non-self row with that same canonical name (created by
-    -- on_shield_cleared before we knew the user's identity).
+    -- non-self row with that same canonical name (see
+    -- absorb_duplicate_into_self for the race it defends against).
     local canonical = (player and player ~= "") and normalize(player) or row.name
     row.name  = canonical
     row.ghost = false
@@ -318,17 +316,15 @@ function M.make()
   -- cell for that subject; the body lines that follow the header
   -- repopulate via on_shield_up.
   --
-  -- `group shields` is the only wire source for `Arcane protection
-  -- for X:-` headers in Discworld, so a `shield.cleared` for a non-
-  -- self subject is an authoritative "X is in the group" observation.
-  -- Use it to keep `roster.members` in sync from this command too:
-  -- ensure_member adds a row if missing so a shields-first refresh
-  -- (or a shields-only refresh with no prior `group status`) still
-  -- populates the chip grid against the correct member list.
+  -- Do NOT add a roster row for non-self subjects here. The header
+  -- isn't unique to `group shields`: casting/inspecting protection on
+  -- a non-grouped target (e.g. the user's horse via `mhas`) emits the
+  -- same wire form, so `shield.cleared` is not a reliable "X is in
+  -- the group" signal. Roster population stays with the `group status
+  -- [brief]` path.
   function roster.on_shield_cleared(subject)
     local name = resolve_subject(subject)
     if type(name) ~= "string" or name == "" then return end
-    if name ~= SELF_KEY then ensure_member(name) end
     sstore.on_cleared(name)
   end
 
