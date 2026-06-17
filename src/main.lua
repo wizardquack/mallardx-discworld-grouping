@@ -129,14 +129,21 @@ events.on("net.mallard.discworld.shield.down", function(d)
   push_roster()
 end)
 
--- `Arcane protection for X:-` headers and "X has no arcane protection"
+-- `Arcane protection for X:` headers and "X has no arcane protection"
 -- lines fire shield.cleared via discworld-magic's protection_report
 -- module. Wipe every cell for that subject so the body lines that
 -- follow the header (parsed by the same module) can repopulate from a
 -- clean slate.
+--
+-- `target_kind` ("group" / "other") reflects the header form magic
+-- saw: `:-` for group-member targets, bare `:` for non-player targets
+-- like the user's horse via `mhas`. Roster row auto-add is gated on
+-- "group" so a horse-cast doesn't inject the horse as a roster row.
+-- If magic predates the field, `d.target_kind` is nil → defaults to
+-- not auto-adding (same conservative behaviour as v0.3.x).
 events.on("net.mallard.discworld.shield.cleared", function(d)
   if type(d) ~= "table" then return end
-  roster.on_shield_cleared(d.subject)
+  roster.on_shield_cleared(d.subject, d.target_kind == "group")
   push_roster()
 end)
 
