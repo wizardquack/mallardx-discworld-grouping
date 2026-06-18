@@ -11,6 +11,9 @@ per-member HP/GP bars in a compact panel.
   panel's `⟳` button (or typing `gs` yourself) refreshes everyone in
   one round-trip.
 - Dead members are flagged with a `ghost` badge.
+- The group leader is flagged with a gold `L` badge, read from the
+  leader marker in `group status` output (`(L)` in brief form, the
+  "current leader of the group" line in verbose form).
 - Empty placeholder when you're not in a group.
 - A five-pill shield row (T C E B M) per member: TPA / CCC / EFF / BUG /
   MS. v1 wires TPA and EFF — including a per-player TPA glow ladder
@@ -23,6 +26,17 @@ per-member HP/GP bars in a compact panel.
 This plugin has an optional dependency on the discworld-magic plugin.
 If you have it, you will get richer information on shielding for each
 group member.
+
+## Development
+
+```sh
+luarocks install busted  # one-time
+busted                   # run unit tests
+```
+
+The pure-Lua modules (`group`, `shield_store`, `status_maps`) are unit-
+tested under `spec/`. `group.lua` is the roster state machine — its spec
+covers membership, vitals, ghosting, and leader tracking.
 
 ## Credit
 

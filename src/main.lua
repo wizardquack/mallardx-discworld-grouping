@@ -193,39 +193,48 @@ mud.trigger([==[^\[([^\]]+)\] ([A-Za-z]+) has left the group\.$]==], function(m)
   push_roster()
 end)
 
--- Self gs line: Player; Hp: x/y Gp: x/y.
--- No `$` anchor — leader gets `(L)` suffix in some contexts.
+-- Leader detection. Each status trigger captures the line tail past the
+-- first period and tests it via group.tail_marks_leader (see group.lua for
+-- the marker forms), so leadership tracks regardless of which `group
+-- status` form the user or panel requested. Every status line sets its own
+-- row's flag, so a full status dump always resolves to exactly one leader.
+local tail_marks_leader = group_module.tail_marks_leader
+
+-- Self gs line: Player; Hp: x/y Gp: x/y.[ (Idle: X:YY)][ (L)]
+-- No `$` anchor and a trailing `(.*)` tail capture so the optional idle /
+-- leader markers after the period are available to tail_marks_leader.
 -- Use m:raw to keep the player name a string regardless of how the
 -- regex evolves: m[1] would auto-coerce a future all-digits capture
 -- to a number, which would break downstream table-key uses.
 -- The numeric captures auto-coerce through the field accessor.
 mud.trigger(
-  [==[^([A-Za-z]+); Hp: (\d+)/(\d+) Gp: (\d+)/(\d+)\.]==],
+  [==[^([A-Za-z]+); Hp: (\d+)/(\d+) Gp: (\d+)/(\d+)\.(.*)]==],
   function(m)
     roster.on_status_self(
       m:raw(1) or "",
       m[2] or 0, m[3] or 1,
-      m[4] or 0, m[5] or 1
+      m[4] or 0, m[5] or 1,
+      tail_marks_leader(m:raw(6))
     )
     push_roster()
   end)
 
--- Other gs line: Player is <hp-word> and <gp-word>.
--- No `$` anchor — `gsb` appends ` (Idle: X:YY) (L)` markers after the
--- period; `group status` verbose appends `   Idle: X:YY.  He is the
--- current leader of the group.` etc. Match through the first period.
+-- Other gs line: Player is <hp-word> and <gp-word>.[ markers]
+-- The `(.*)` tail capture covers `gsb`'s ` (Idle: X:YY) (L)` and the
+-- verbose `group status` `   Idle: X:YY.  He is the current leader of the
+-- group.` forms; tail_marks_leader handles both.
 mud.trigger(
-  [==[^ *([A-Za-z]+) is (unhurt|almost unhurt|scratched|slightly hurt|slightly injured|injured|slightly wounded|wounded|badly wounded|heavily wounded|seriously wounded|critically wounded|near death) and (refreshed|clear of mind|concentrated|slightly confused|confused|slightly fatigued|fatigued|very fatigued|highly fatigued|severely fatigued|near unconscious)\.]==],
+  [==[^ *([A-Za-z]+) is (unhurt|almost unhurt|scratched|slightly hurt|slightly injured|injured|slightly wounded|wounded|badly wounded|heavily wounded|seriously wounded|critically wounded|near death) and (refreshed|clear of mind|concentrated|slightly confused|confused|slightly fatigued|fatigued|very fatigued|highly fatigued|severely fatigued|near unconscious)\.(.*)]==],
   function(m)
-    roster.on_status_other(m[1] or "", m[2] or "", m[3] or "")
+    roster.on_status_other(m[1] or "", m[2] or "", m[3] or "", tail_marks_leader(m:raw(4)))
     push_roster()
   end)
 
 -- Other gs line (ghost): Player is perfectly healthy, for a ghost.
 mud.trigger(
-  [==[^ *([A-Za-z]+) is perfectly healthy, for a ghost\.]==],
+  [==[^ *([A-Za-z]+) is perfectly healthy, for a ghost\.(.*)]==],
   function(m)
-    roster.on_status_ghost(m[1] or "")
+    roster.on_status_ghost(m[1] or "", tail_marks_leader(m:raw(2)))
     push_roster()
   end)
 

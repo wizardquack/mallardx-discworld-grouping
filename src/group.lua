@@ -1,7 +1,7 @@
 -- Roster state machine for discworld-grouping.
 --
--- Pure Lua; no host-API dependencies. Tests load this directly into a
--- vanilla mlua::Lua state (see src-tauri/tests/discworld_grouping_plugin.rs).
+-- Pure Lua; no host-API dependencies. Tests require this module directly
+-- under busted (see spec/group_spec.lua).
 --
 -- Usage:
 --   local group = require("group")
@@ -20,6 +20,21 @@ local M = {}
 
 local function now_seconds()
   return os.time()
+end
+
+-- True when a roster status-line tail names the group leader. Discworld
+-- marks the leader two ways depending on the command that produced the
+-- line: `group status brief` (what the refresh button sends) appends a
+-- literal `(L)` after the trailing period (`... Gp: x/y. (Idle: 0:03)
+-- (L)`), while verbose `group status` spells it out (`... He is the
+-- current leader of the group.`). Callers pass the captured tail past the
+-- first period; we test for either marker so leadership tracks regardless
+-- of which form arrived. Pure string logic — exported so main.lua's
+-- triggers and the spec suite share one implementation.
+function M.tail_marks_leader(tail)
+  if type(tail) ~= "string" then return false end
+  return tail:find("(L)", 1, true) ~= nil
+      or tail:find("current leader of the group", 1, true) ~= nil
 end
 
 -- Find a member row by name (case-sensitive). Returns index or nil.
@@ -70,6 +85,7 @@ function M.make()
       hp        = nil,
       gp        = nil,
       ghost     = false,
+      leader    = false,
       is_self   = false,
       joined_at = now_seconds(),
     }
@@ -84,6 +100,7 @@ function M.make()
         hp        = nil,
         gp        = nil,
         ghost     = false,
+        leader    = false,
         is_self   = true,
         joined_at = now_seconds(),
       },
@@ -170,7 +187,7 @@ function M.make()
     sstore.on_player_left(name)
   end
 
-  function roster.on_status_self(player, hp, hpmax, gp, gpmax)
+  function roster.on_status_self(player, hp, hpmax, gp, gpmax, is_leader)
     local row = self_row()
     if not row then
       -- gs landed before a you-joined trigger fired; create the self
@@ -180,6 +197,7 @@ function M.make()
         hp        = nil,
         gp        = nil,
         ghost     = false,
+        leader    = false,
         is_self   = true,
         joined_at = now_seconds(),
       }
@@ -190,8 +208,9 @@ function M.make()
     -- non-self row with that same canonical name (created by
     -- on_shield_cleared before we knew the user's identity).
     local canonical = (player and player ~= "") and normalize(player) or row.name
-    row.name  = canonical
-    row.ghost = false
+    row.name   = canonical
+    row.ghost  = false
+    row.leader = is_leader and true or false
     if type(hp) == "number" and type(hpmax) == "number" and hpmax > 0 then
       row.hp = math.floor(hp / hpmax * 100 + 0.5)
     end
@@ -202,7 +221,7 @@ function M.make()
     roster.last_refresh_at = now_seconds()
   end
 
-  function roster.on_status_other(raw_player, hp_word, gp_word)
+  function roster.on_status_other(raw_player, hp_word, gp_word, is_leader)
     -- normalize falls through to a title-cased form when no row
     -- matches, so the row we *create* below stores the canonical name.
     -- Discworld emits inconsistent casing across commands ("AVocado" in
@@ -234,15 +253,17 @@ function M.make()
           hp        = nil,
           gp        = nil,
           ghost     = false,
+          leader    = false,
           is_self   = false,
           joined_at = now_seconds(),
         }
         roster.members[#roster.members + 1] = row
       end
     end
-    row.hp    = status_maps.hp[hp_word] or row.hp
-    row.gp    = status_maps.gp[gp_word] or row.gp
-    row.ghost = false
+    row.hp     = status_maps.hp[hp_word] or row.hp
+    row.gp     = status_maps.gp[gp_word] or row.gp
+    row.ghost  = false
+    row.leader = is_leader and true or false
     roster.last_refresh_at = now_seconds()
   end
 
@@ -260,7 +281,7 @@ function M.make()
     self_r.name = name
   end
 
-  function roster.on_status_ghost(raw_player)
+  function roster.on_status_ghost(raw_player, is_leader)
     local player = normalize(raw_player)
     local idx    = find_index(roster.members, player)
     local row
@@ -272,14 +293,16 @@ function M.make()
         hp        = nil,
         gp        = nil,
         ghost     = false,
+        leader    = false,
         is_self   = false,
         joined_at = now_seconds(),
       }
       roster.members[#roster.members + 1] = row
     end
-    row.hp    = 0
-    row.gp    = 0
-    row.ghost = true
+    row.hp     = 0
+    row.gp     = 0
+    row.ghost  = true
+    row.leader = is_leader and true or false
     roster.last_refresh_at = now_seconds()
   end
 
@@ -344,6 +367,7 @@ function M.make()
         hp        = m.hp,
         gp        = m.gp,
         ghost     = m.ghost,
+        leader    = m.leader or false,
         is_self   = m.is_self,
         joined_at = m.joined_at,
         shields   = (m.is_self and sstore.snapshot_for(SELF_KEY))

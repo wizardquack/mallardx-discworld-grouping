@@ -93,6 +93,20 @@ body {
 .name { font-weight: bold; color: var(--fg); flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tag-self  { color: var(--self-tag); font-size: 10px; }
 .tag-ghost { color: var(--ghost-tag); font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px; }
+/* Group-leader badge — a compact gold "L" pill, distinct from the muted
+   text tags above so the leader reads at a glance. Gold tracks the host
+   theme via the ANSI yellow slot. `flex: 0 0 auto` keeps it from being
+   squeezed by the flex:1 name to its left. */
+.tag-leader {
+  flex: 0 0 auto;
+  font: 700 9px/1 ui-monospace, monospace;
+  letter-spacing: 0.04em;
+  padding: 2px 4px;
+  border-radius: 3px;
+  color: var(--fg);
+  background:   color-mix(in srgb, var(--ansi-11, #facc15) 22%, transparent);
+  border: 1px solid color-mix(in srgb, var(--ansi-11, #facc15) 50%, transparent);
+}
 
 .bar {
   display: block;

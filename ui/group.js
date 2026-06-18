@@ -130,6 +130,13 @@ function renderRow(m) {
   name.className = "name";
   name.textContent = m.name;
   nameLine.appendChild(name);
+  if (m.leader) {
+    const tag = document.createElement("span");
+    tag.className = "tag-leader";
+    tag.textContent = "L";
+    tag.title = "Group leader";
+    nameLine.appendChild(tag);
+  }
   if (m.is_self) {
     const tag = document.createElement("span");
     tag.className = "tag-self";

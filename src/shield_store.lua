@@ -1,7 +1,7 @@
 -- Discworld Grouping — per-player shield state store.
 --
--- Pure Lua; no host-API dependencies. Tests load this directly into a
--- vanilla mlua::Lua state (see src-tauri/tests/discworld_grouping_plugin.rs).
+-- Pure Lua; no host-API dependencies. Tests require this module directly
+-- under busted (see spec/shield_store_spec.lua).
 --
 -- Design: docs/superpowers/specs/2026-05-28-discworld-group-shields-design.md
 --

@@ -1,8 +1,7 @@
 -- Word-status → percentage tables for discworld-grouping.
 --
 -- Ported verbatim from Quow's QuowMinimap.xml lines 26202–26228.
--- Pure data; loaded into a vanilla mlua::Lua state by the unit tests
--- in src-tauri/tests/discworld_grouping_plugin.rs.
+-- Pure data; required directly by the busted spec suite (see spec/).
 
 return {
   hp = {
