@@ -187,7 +187,12 @@ function M.make()
     sstore.on_player_left(name)
   end
 
-  function roster.on_status_self(player, hp, hpmax, gp, gpmax, is_leader)
+  -- Leadership is exclusive — at most one row carries leader = true.
+  local function clear_all_leaders()
+    for _, m in ipairs(roster.members) do m.leader = false end
+  end
+
+  function roster.on_status_self(player, hp, hpmax, gp, gpmax)
     local row = self_row()
     if not row then
       -- gs landed before a you-joined trigger fired; create the self
@@ -208,9 +213,8 @@ function M.make()
     -- non-self row with that same canonical name (created by
     -- on_shield_cleared before we knew the user's identity).
     local canonical = (player and player ~= "") and normalize(player) or row.name
-    row.name   = canonical
-    row.ghost  = false
-    row.leader = is_leader and true or false
+    row.name  = canonical
+    row.ghost = false
     if type(hp) == "number" and type(hpmax) == "number" and hpmax > 0 then
       row.hp = math.floor(hp / hpmax * 100 + 0.5)
     end
@@ -218,6 +222,15 @@ function M.make()
       row.gp = math.floor(gp / gpmax * 100 + 0.5)
     end
     absorb_duplicate_into_self(canonical)
+    -- The self numeric line is always the FIRST line of a `group status
+    -- brief` dump, and gsb never marks the self row: even when you ARE
+    -- the leader it omits the (L) marker entirely and tags whichever
+    -- OTHER member leads. So treat this line as the dump's start and
+    -- tentatively claim leadership for self, clearing everyone else. Any
+    -- following other-line carrying (L) overrides this (see
+    -- on_status_other); if none does, self is correctly left as leader.
+    clear_all_leaders()
+    row.leader = true
     roster.last_refresh_at = now_seconds()
   end
 
@@ -260,10 +273,19 @@ function M.make()
         roster.members[#roster.members + 1] = row
       end
     end
-    row.hp     = status_maps.hp[hp_word] or row.hp
-    row.gp     = status_maps.gp[gp_word] or row.gp
-    row.ghost  = false
-    row.leader = is_leader and true or false
+    row.hp    = status_maps.hp[hp_word] or row.hp
+    row.gp    = status_maps.gp[gp_word] or row.gp
+    row.ghost = false
+    -- A (L) marker on an other-line is authoritative for the whole group:
+    -- it overrides the tentative self claim from on_status_self. A line
+    -- without the marker only clears its own row, so self's tentative
+    -- claim survives a dump in which no other member is tagged.
+    if is_leader then
+      clear_all_leaders()
+      row.leader = true
+    else
+      row.leader = false
+    end
     roster.last_refresh_at = now_seconds()
   end
 
@@ -299,16 +321,16 @@ function M.make()
       }
       roster.members[#roster.members + 1] = row
     end
-    row.hp     = 0
-    row.gp     = 0
-    row.ghost  = true
-    row.leader = is_leader and true or false
+    row.hp    = 0
+    row.gp    = 0
+    row.ghost = true
+    if is_leader then
+      clear_all_leaders()
+      row.leader = true
+    else
+      row.leader = false
+    end
     roster.last_refresh_at = now_seconds()
-  end
-
-  -- Leadership is exclusive — at most one row carries leader = true.
-  local function clear_all_leaders()
-    for _, m in ipairs(roster.members) do m.leader = false end
   end
 
   -- Discworld posts a one-off line to the group when leadership changes

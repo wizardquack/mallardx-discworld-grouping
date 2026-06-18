@@ -222,28 +222,28 @@ mud.trigger(
     push_roster()
   end)
 
--- Leader detection. Each status trigger captures the line tail past the
--- first period and tests it via group.tail_marks_leader (see group.lua for
--- the marker forms), so leadership tracks regardless of which `group
--- status` form the user or panel requested. Every status line sets its own
--- row's flag, so a full status dump always resolves to exactly one leader.
+-- Leader detection. `group status brief` marks the leader only on an
+-- OTHER member's line (a trailing `(L)`); when YOU are the leader it omits
+-- the marker entirely and your self line is indistinguishable from a
+-- non-leader's. So the OTHER status triggers test their captured tail via
+-- group.tail_marks_leader, while the self line (always first in a dump)
+-- tentatively claims leadership inside on_status_self — any following
+-- (L)-tagged other-line overrides it. See group.lua for the full rationale.
 local tail_marks_leader = group_module.tail_marks_leader
 
--- Self gs line: Player; Hp: x/y Gp: x/y.[ (Idle: X:YY)][ (L)]
--- No `$` anchor and a trailing `(.*)` tail capture so the optional idle /
--- leader markers after the period are available to tail_marks_leader.
+-- Self gs line: Player; Hp: x/y Gp: x/y.
+-- No `$` anchor — the line can carry trailing idle markers we ignore.
 -- Use m:raw to keep the player name a string regardless of how the
 -- regex evolves: m[1] would auto-coerce a future all-digits capture
 -- to a number, which would break downstream table-key uses.
 -- The numeric captures auto-coerce through the field accessor.
 mud.trigger(
-  [==[^([A-Za-z]+); Hp: (\d+)/(\d+) Gp: (\d+)/(\d+)\.(.*)]==],
+  [==[^([A-Za-z]+); Hp: (\d+)/(\d+) Gp: (\d+)/(\d+)\.]==],
   function(m)
     roster.on_status_self(
       m:raw(1) or "",
       m[2] or 0, m[3] or 1,
-      m[4] or 0, m[5] or 1,
-      tail_marks_leader(m:raw(6))
+      m[4] or 0, m[5] or 1
     )
     push_roster()
   end)

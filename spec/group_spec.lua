@@ -83,7 +83,7 @@ describe("group roster — vitals", function()
   it("on_status_self converts hp/gp to percentages", function()
     local r = group.make()
     r.on_you_joined("turtles")
-    r.on_status_self("Bigwig", 30, 120, 5, 20, false)
+    r.on_status_self("Bigwig", 30, 120, 5, 20)
     local self_row = r.snapshot().members[1]
     assert.equals(25, self_row.hp)   -- 30/120
     assert.equals(25, self_row.gp)   -- 5/20
@@ -123,19 +123,30 @@ describe("group roster — leader tracking", function()
     end
   end)
 
-  it("on_status_self flags the self row as leader", function()
-    local r = group.make()
-    r.on_you_joined("turtles")
-    r.on_status_self("Bigwig", 100, 100, 100, 100, true)
-    assert.is_true(r.snapshot().members[1].leader)
-  end)
-
-  it("on_status_other flags another member as leader", function()
+  -- gsb marks the leader ONLY on an other-member's line; when you are the
+  -- leader, no line carries (L) and the self line is unmarked. The self
+  -- numeric line is always first in a dump, so on_status_self tentatively
+  -- claims leadership for self and any later (L) overrides it.
+  it("self is the leader when a gsb dump marks no other member (L)", function()
     local r = group.make()
     r.on_you_joined("turtles")
     r.on_other_joined("Avocado")
-    r.on_status_self("Bigwig", 100, 100, 100, 100, false)
-    r.on_status_other("Avocado", "unhurt", "refreshed", true)
+    r.on_other_joined("Brodfist")
+    -- A full gsb pass with self first and no (L) anywhere → self leads.
+    r.on_status_self("Bigwig", 100, 100, 100, 100)
+    r.on_status_other("Avocado", "unhurt", "refreshed", false)
+    r.on_status_other("Brodfist", "unhurt", "refreshed", false)
+    assert.is_true(r.snapshot().members[1].leader)
+    assert.is_false(member(r.snapshot(), "Avocado").leader)
+    assert.is_false(member(r.snapshot(), "Brodfist").leader)
+  end)
+
+  it("an (L) on another member's line overrides the self claim", function()
+    local r = group.make()
+    r.on_you_joined("turtles")
+    r.on_other_joined("Avocado")
+    r.on_status_self("Bigwig", 100, 100, 100, 100)         -- self claims
+    r.on_status_other("Avocado", "unhurt", "refreshed", true)  -- (L) overrides
     assert.is_false(member(r.snapshot(), "Bigwig").leader)
     assert.is_true(member(r.snapshot(), "Avocado").leader)
   end)
@@ -145,8 +156,8 @@ describe("group roster — leader tracking", function()
     r.on_you_joined("turtles")
     r.on_other_joined("Avocado")
     r.on_other_joined("Brodfist")
-    -- One full `gsb` pass: self + two others, Brodfist marked leader.
-    r.on_status_self("Bigwig", 100, 100, 100, 100, false)
+    -- One full `gsb` pass: self first + two others, Brodfist marked leader.
+    r.on_status_self("Bigwig", 100, 100, 100, 100)
     r.on_status_other("Avocado", "unhurt", "refreshed", false)
     r.on_status_other("Brodfist", "unhurt", "refreshed", true)
     local leaders = 0
@@ -161,12 +172,12 @@ describe("group roster — leader tracking", function()
     local r = group.make()
     r.on_you_joined("turtles")
     r.on_other_joined("Avocado")
-    -- Refresh 1: self is leader.
-    r.on_status_self("Bigwig", 100, 100, 100, 100, true)
+    -- Refresh 1: nobody else tagged → self is leader.
+    r.on_status_self("Bigwig", 100, 100, 100, 100)
     r.on_status_other("Avocado", "unhurt", "refreshed", false)
     assert.is_true(member(r.snapshot(), "Bigwig").leader)
-    -- Refresh 2: leadership handed to Avocado.
-    r.on_status_self("Bigwig", 100, 100, 100, 100, false)
+    -- Refresh 2: leadership handed to Avocado (its line now carries (L)).
+    r.on_status_self("Bigwig", 100, 100, 100, 100)
     r.on_status_other("Avocado", "unhurt", "refreshed", true)
     assert.is_false(member(r.snapshot(), "Bigwig").leader)
     assert.is_true(member(r.snapshot(), "Avocado").leader)
@@ -186,7 +197,7 @@ describe("group roster — leader tracking", function()
     local r = group.make()
     r.on_you_joined("turtles")
     r.on_other_joined("Avocado")
-    r.on_status_self("Bigwig", 100, 100, 100, 100, true)   -- self leads
+    r.on_status_self("Bigwig", 100, 100, 100, 100)   -- self tentatively leads
     r.on_leader_changed("Avocado")
     assert.is_false(member(r.snapshot(), "Bigwig").leader)
     assert.is_true(member(r.snapshot(), "Avocado").leader)
@@ -240,10 +251,9 @@ describe("group roster — leader tracking", function()
     local r = group.make()
     r.on_you_joined("turtles")
     r.on_other_joined("Avocado")
-    -- Simulate the main.lua trigger path: status handlers receive the
-    -- boolean derived from the captured line tail.
-    r.on_status_self("Bigwig", 100, 100, 100, 100,
-      group.tail_marks_leader(" (Idle: 0:03)"))         -- not leader
+    -- Simulate the main.lua trigger path: self line first (claims), then
+    -- an other-line whose captured tail carries (L).
+    r.on_status_self("Bigwig", 100, 100, 100, 100)
     r.on_status_other("Avocado", "unhurt", "refreshed",
       group.tail_marks_leader(" (Idle: 0:01) (L)"))     -- leader
     assert.is_false(member(r.snapshot(), "Bigwig").leader)
