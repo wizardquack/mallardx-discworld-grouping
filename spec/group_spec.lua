@@ -209,6 +209,22 @@ describe("group roster — leader tracking", function()
     assert.is_true(row.leader)
   end)
 
+  it("on_leader_changed maps onto the self row when you are named", function()
+    -- The "appointed as the new leader" line names the new leader in the
+    -- third person even when it's you; on_leader_changed must resolve the
+    -- self row by name rather than adding a duplicate.
+    local r = group.make()
+    r.on_you_joined("turtles")
+    r.set_self_name("Quack")
+    r.on_other_joined("Dilbo")
+    r.on_status_other("Dilbo", "unhurt", "refreshed", true)  -- Dilbo leads
+    r.on_leader_changed("Quack")                             -- appointed self
+    assert.equals(2, #r.snapshot().members)                  -- no duplicate row
+    assert.is_true(member(r.snapshot(), "Quack").leader)
+    assert.is_true(r.snapshot().members[1].leader)           -- it's the self row
+    assert.is_false(member(r.snapshot(), "Dilbo").leader)
+  end)
+
   it("on_self_leader marks the self row and clears others", function()
     local r = group.make()
     r.on_you_joined("turtles")

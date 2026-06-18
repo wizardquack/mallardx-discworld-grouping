@@ -209,6 +209,19 @@ mud.trigger([==[^\[([^\]]+)\] You are now the leader of the group\.$]==], functi
   push_roster()
 end)
 
+-- Leadership changed (appointment): [groupname] By the power vested in
+-- <appointer>, <newleader> has been appointed as the new leader of the
+-- group. Unlike the "is now the leader" line, this form names the new
+-- leader in the third person even when it's you — so route the captured
+-- name (m[3]) through on_leader_changed, which maps it onto the self row
+-- when the name matches.
+mud.trigger(
+  [==[^\[([^\]]+)\] By the power vested in [A-Za-z]+, ([A-Za-z]+) has been appointed as the new leader of the group\.$]==],
+  function(m)
+    roster.on_leader_changed(m[2] or "")
+    push_roster()
+  end)
+
 -- Leader detection. Each status trigger captures the line tail past the
 -- first period and tests it via group.tail_marks_leader (see group.lua for
 -- the marker forms), so leadership tracks regardless of which `group
