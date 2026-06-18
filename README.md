@@ -13,7 +13,9 @@ per-member HP/GP bars in a compact panel.
 - Dead members are flagged with a `ghost` badge.
 - The group leader is flagged with a gold `L` badge, read from the
   leader marker in `group status` output (`(L)` in brief form, the
-  "current leader of the group" line in verbose form).
+  "current leader of the group" line in verbose form). The badge also
+  moves the moment the game posts a `... is now the leader of the group.`
+  line — no refresh needed.
 - Empty placeholder when you're not in a group.
 - A five-pill shield row (T C E B M) per member: TPA / CCC / EFF / BUG /
   MS. v1 wires TPA and EFF — including a per-player TPA glow ladder

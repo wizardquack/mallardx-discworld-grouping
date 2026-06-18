@@ -193,6 +193,22 @@ mud.trigger([==[^\[([^\]]+)\] ([A-Za-z]+) has left the group\.$]==], function(m)
   push_roster()
 end)
 
+-- Leadership changed (third-person): [groupname] Player is now the leader
+-- of the group. Apply immediately so the badge moves without waiting for
+-- a status refresh. "is" (vs. the self form's "are") keeps this from
+-- matching the first-person line below.
+mud.trigger([==[^\[([^\]]+)\] ([A-Za-z]+) is now the leader of the group\.$]==], function(m)
+  roster.on_leader_changed(m[2] or "")
+  push_roster()
+end)
+
+-- Leadership changed (first-person): [groupname] You are now the leader of
+-- the group. Names no player, so route it to the self row.
+mud.trigger([==[^\[([^\]]+)\] You are now the leader of the group\.$]==], function()
+  roster.on_self_leader()
+  push_roster()
+end)
+
 -- Leader detection. Each status trigger captures the line tail past the
 -- first period and tests it via group.tail_marks_leader (see group.lua for
 -- the marker forms), so leadership tracks regardless of which `group

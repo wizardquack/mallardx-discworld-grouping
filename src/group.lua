@@ -306,6 +306,36 @@ function M.make()
     roster.last_refresh_at = now_seconds()
   end
 
+  -- Leadership is exclusive — at most one row carries leader = true.
+  local function clear_all_leaders()
+    for _, m in ipairs(roster.members) do m.leader = false end
+  end
+
+  -- Discworld posts a one-off line to the group when leadership changes
+  -- (`[group] Dilbo is now the leader of the group.`). Apply it
+  -- immediately rather than waiting for the next status refresh: mark the
+  -- named member leader and clear everyone else. The new leader is by
+  -- definition a current member, so ensure a row the way a join event
+  -- would if we somehow haven't seen them yet.
+  function roster.on_leader_changed(player)
+    local name = normalize(player)
+    if type(name) ~= "string" or name == "" then return end
+    ensure_member(name)
+    clear_all_leaders()
+    local idx = find_index(roster.members, name)
+    if idx then roster.members[idx].leader = true end
+  end
+
+  -- The promoted player sees the first-person form instead
+  -- (`[group] You are now the leader of the group.`), which names no
+  -- player — so route it straight to the self row.
+  function roster.on_self_leader()
+    local self_r = roster.members[1]
+    if not self_r or not self_r.is_self then return end
+    clear_all_leaders()
+    self_r.leader = true
+  end
+
   -- protection_report.lua emits shield events with subject = the
   -- wire-captured player name (it can't tell "self" from any other
   -- name). Canonicalise the subject so the shield-store key matches
