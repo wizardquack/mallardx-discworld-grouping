@@ -260,3 +260,59 @@ describe("group roster — leader tracking", function()
     assert.is_true(member(r.snapshot(), "Avocado").leader)
   end)
 end)
+
+describe("group roster — verbose `group status` (real captures)", function()
+  -- Replays the two real six-member `group status` dumps. In verbose mode
+  -- every member (self included) appears in word form, so all lines flow
+  -- through on_status_other; the leader's line is marked in the third
+  -- person ("She/He is the current leader of the group.") even when the
+  -- leader is you. Each row pairs the hp/gp words with the literal line
+  -- tail past the first period, exactly as the main.lua trigger captures.
+  local function replay(r, rows)
+    for _, row in ipairs(rows) do
+      r.on_status_other(row[1], row[2], row[3],
+        group.tail_marks_leader(row[4]))
+    end
+  end
+
+  it("marks another member (Kiki) as leader, not self", function()
+    local r = group.make()
+    r.on_you_joined("boatboat")
+    r.set_self_name("Quack")
+    replay(r, {
+      { "Kiki",  "unhurt", "refreshed",          "    She is the current leader of the group." },
+      { "SYa",   "unhurt", "refreshed",          "    Idle: 8:22.  He is too inactive to offer any assistance." },
+      { "Mazzy", "unhurt", "slightly fatigued",  "  " },
+      { "Utous", "unhurt", "refreshed",          "    Idle: 5:07.  He is too inactive to offer any assistance." },
+      { "Quack", "unhurt", "concentrated",       "  " },
+      { "Dilbo", "unhurt", "refreshed",          "" },
+    })
+    assert.is_true(member(r.snapshot(), "Kiki").leader)
+    assert.is_false(member(r.snapshot(), "Quack").leader)
+    -- Quack is the self row and must not be duplicated.
+    assert.equals(6, #r.snapshot().members)
+    assert.is_true(r.snapshot().members[1].is_self)
+  end)
+
+  it("marks self (Quack) as leader via the third-person phrasing", function()
+    local r = group.make()
+    r.on_you_joined("boatboat")
+    r.set_self_name("Quack")
+    replay(r, {
+      { "Kiki",  "unhurt", "refreshed", "  " },
+      { "SYa",   "unhurt", "refreshed", "    Idle: 6:35.  He is too inactive to offer any assistance." },
+      { "Mazzy", "unhurt", "refreshed", "    Idle: 2:36." },
+      { "Utous", "unhurt", "refreshed", "    Idle: 12:57.  He is too inactive to offer any assistance." },
+      { "Quack", "unhurt", "refreshed", "    She is the current leader of the group." },
+      { "Dilbo", "unhurt", "refreshed", "    Idle: 0:33." },
+    })
+    assert.is_true(member(r.snapshot(), "Quack").leader)
+    assert.is_true(r.snapshot().members[1].leader)   -- the self row
+    -- Exactly one leader across the whole roster.
+    local leaders = 0
+    for _, m in ipairs(r.snapshot().members) do
+      if m.leader then leaders = leaders + 1 end
+    end
+    assert.equals(1, leaders)
+  end)
+end)
