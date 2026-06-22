@@ -295,7 +295,7 @@ mud.trigger(
       timeout_ms = INVITE_TIMEOUT_SECONDS * 1000,
     })
     if settings.get("invite_sound") then
-      mud.play_sound("mallard:chime-high")
+      mud.play_sound("mallard:ding-dong")
     end
   end)
 

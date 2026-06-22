@@ -39,4 +39,4 @@ default_size       = { width = 240, height = 320 }
 type = "bool"
 default = false
 label = "Group-invite sound"
-description = "Play the mallard:chime-high chime when another player invites you to join their group."
+description = "Play the mallard:ding-dong chime when another player invites you to join their group."
