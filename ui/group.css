@@ -148,16 +148,6 @@ body {
   --chip-up-bg:      color-mix(in srgb, var(--ansi-10, #4ade80) 18%, transparent);
   --chip-up-border:  color-mix(in srgb, var(--ansi-10, #4ade80) 45%, transparent);
   --chip-up-fg:      var(--fg, #e8e8e8);
-
-  /* TPA glow ladder — mirrors magic plugin's TPA_PERCENT. Backgrounds map to
-     ANSI theme slots so the yellow→red→orange→yellow ramp tracks the chosen
-     theme; foregrounds stay fixed because they're chosen for contrast against
-     the bg's lightness, not theme decoration. */
-  --tpa-100-bg: var(--ansi-11, #facc15); --tpa-100-fg: #1a1a1a;
-  --tpa-80-bg:  var(--ansi-1,  #b91c1c); --tpa-80-fg:  #fff;
-  --tpa-60-bg:  var(--ansi-9,  #ef4444); --tpa-60-fg:  #fff;
-  --tpa-40-bg:  var(--ansi-3,  #fb923c); --tpa-40-fg:  #1a1a1a;
-  --tpa-20-bg:  var(--ansi-11, #facc15); --tpa-20-fg:  #1a1a1a;
 }
 
 .shields {
@@ -186,12 +176,6 @@ body {
   background:   var(--chip-up-bg);
   border-color: var(--chip-up-border);
 }
-
-.chip.tpa-100 { color: var(--tpa-100-fg); background: var(--tpa-100-bg); border-color: var(--tpa-100-bg); }
-.chip.tpa-80  { color: var(--tpa-80-fg);  background: var(--tpa-80-bg);  border-color: var(--tpa-80-bg);  }
-.chip.tpa-60  { color: var(--tpa-60-fg);  background: var(--tpa-60-bg);  border-color: var(--tpa-60-bg);  }
-.chip.tpa-40  { color: var(--tpa-40-fg);  background: var(--tpa-40-bg);  border-color: var(--tpa-40-bg);  }
-.chip.tpa-20  { color: var(--tpa-20-fg);  background: var(--tpa-20-bg);  border-color: var(--tpa-20-bg);  }
 
 /* ===== Invitation toast =====
    Pinned to the bottom of the panel — `body` is flex-column so this card

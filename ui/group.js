@@ -40,15 +40,6 @@ function ucfirstWord(s) {
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
-function tpaPercentClass(percent) {
-  if (percent === 100) return "tpa-100";
-  if (percent ===  80) return "tpa-80";
-  if (percent ===  60) return "tpa-60";
-  if (percent ===  40) return "tpa-40";
-  if (percent ===  20) return "tpa-20";
-  return "";
-}
-
 function shieldStatus(state) {
   if (!state) return "unknown";
   return state.up ? "up" : "down";
@@ -92,10 +83,6 @@ function makeShieldChip(type, state) {
   chip.textContent = SHIELD_LABEL[type];
   chip.setAttribute("data-mallard-tooltip", JSON.stringify(tooltipPayload(type, state)));
   if (!state || !state.up) return chip;
-  if (type === "tpa" && state.percent != null) {
-    const cls = tpaPercentClass(state.percent);
-    if (cls) { chip.classList.add(cls); return chip; }
-  }
   chip.classList.add("up");
   return chip;
 }
