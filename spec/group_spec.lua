@@ -307,6 +307,55 @@ describe("group roster — self identity is case-insensitive", function()
     assert.equals(1, #snap.members)
     assert.is_true(snap.members[1].is_self)
   end)
+
+  -- The cold-start ordering that predates the self row's identity: a
+  -- `group shields` refresh lands before char.info, so on_shield_cleared
+  -- falls through to ensure_member and spawns a stranger row (title-cased
+  -- via normalize) with shields under that stranger key. Once identity
+  -- arrives, on_status_self must fold that stranger back into the self
+  -- row AND carry its shields over to SELF_KEY. This exercises
+  -- absorb_duplicate_into_self, which keys the transfer off the stranger
+  -- row's own spelling — the branch the set_self_name-first tests above
+  -- never reach.
+
+  it("folds a shields-first stranger row into self for a non-title-case capname", function()
+    local r = group.make()
+    r.on_you_joined("turtles")
+    -- No char.info yet: the self row is still the "You" placeholder when
+    -- the shields refresh arrives and spawns a stranger.
+    r.on_shield_cleared("aVocado", true)
+    r.on_shield_up("aVocado", "eff", { item = "Steelwing" })
+    assert.equals(2, #r.snapshot().members)          -- You + stranger, pre-identity
+
+    -- Identity lands: char.info (set_self_name) then the gsb self line.
+    r.set_self_name("aVocado")
+    r.on_status_self("aVocado", 100, 100, 100, 100)
+
+    local snap = r.snapshot()
+    assert.equals(1, #snap.members)                  -- stranger absorbed
+    assert.is_true(snap.members[1].is_self)
+    assert.is_true(snap.members[1].shields.eff.up)   -- shields survived the fold
+    assert.equals("Steelwing", snap.members[1].shields.eff.item)
+  end)
+
+  it("folds the stranger even when every wire source uses a different case", function()
+    -- Stranger keyed under the header's caps ("AVOCADO" → normalize →
+    -- "Avocado"), capname is "aVocado", and gsb echoes yet another form.
+    -- absorb must key the shield transfer off the stranger row's spelling,
+    -- not off the self row's canonical name, or the shields are dropped.
+    local r = group.make()
+    r.on_you_joined("turtles")
+    r.on_shield_cleared("AVOCADO", true)
+    r.on_shield_up("AVOCADO", "eff", { item = "Steelwing" })
+    r.set_self_name("aVocado")
+    r.on_status_self("Avocado", 100, 100, 100, 100)
+
+    local snap = r.snapshot()
+    assert.equals(1, #snap.members)
+    assert.is_true(snap.members[1].is_self)
+    assert.is_true(snap.members[1].shields.eff.up)
+    assert.equals("Steelwing", snap.members[1].shields.eff.item)
+  end)
 end)
 
 describe("group roster — verbose `group status` (real captures)", function()
