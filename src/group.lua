@@ -37,24 +37,35 @@ function M.tail_marks_leader(tail)
       or tail:find("current leader of the group", 1, true) ~= nil
 end
 
--- Find a member row by name (case-sensitive). Returns index or nil.
+-- Find a member row by name (case-insensitive). Discworld names are
+-- unique regardless of the capitalisation a player picks for their
+-- capname ("aVocado", "AVOCADO"), and the same character can appear in
+-- different cases across wire sources (char.info.capname vs. a status
+-- line vs. an `Arcane protection for X:-` header). Keying identity
+-- case-insensitively keeps one row per character no matter which
+-- spelling arrived first. Returns index or nil.
 local function find_index(members, name)
+  if type(name) ~= "string" then return nil end
+  local lname = name:lower()
   for i, m in ipairs(members) do
-    if m.name == name then return i end
+    if type(m.name) == "string" and m.name:lower() == lname then return i end
   end
   return nil
 end
 
--- Quow's FilterPlayerName, adapted. Title-case the input, then look for
--- an exact roster-name match, then a per-word match. Returns the
--- canonical roster name or nil.
+-- Quow's FilterPlayerName, adapted. Look for a case-insensitive match of
+-- the whole raw name against an existing roster row, then a per-word
+-- match. Returns the *existing row's stored name* (preserving whatever
+-- capname/display spelling that row already holds) rather than a
+-- re-cased copy of the input, so downstream writes land on the one
+-- canonical row. Returns nil when no row matches.
 local function filter_player_name(members, raw)
   if type(raw) ~= "string" or raw == "" then return nil end
-  -- Title-case each word ("sir bigwig jones" → "Sir Bigwig Jones").
-  local titled = raw:gsub("(%a)(%w*)", function(a, b) return a:upper() .. b:lower() end)
-  if find_index(members, titled) then return titled end
-  for word in titled:gmatch("%w+") do
-    if find_index(members, word) then return word end
+  local idx = find_index(members, raw)
+  if idx then return members[idx].name end
+  for word in raw:gmatch("%w+") do
+    local widx = find_index(members, word)
+    if widx then return members[widx].name end
   end
   return nil
 end
@@ -161,15 +172,20 @@ function M.make()
   -- it in instead of leaving a duplicate.
   local function absorb_duplicate_into_self(canonical)
     if type(canonical) ~= "string" or canonical == "" then return end
+    local lcanon = canonical:lower()
     for i = #roster.members, 2, -1 do
-      if roster.members[i].name == canonical then
-        local prev = sstore.snapshot_for(canonical)
+      if type(roster.members[i].name) == "string"
+         and roster.members[i].name:lower() == lcanon then
+        -- Shields were stored under the duplicate row's own name, which
+        -- may differ in case from `canonical` — key off the row name.
+        local dup_name = roster.members[i].name
+        local prev = sstore.snapshot_for(dup_name)
         if prev then
           for _, t in ipairs(shield_store.TYPES) do
             local cell = prev[t]
             if cell and cell.up then sstore.on_up(SELF_KEY, t, cell) end
           end
-          sstore.on_player_left(canonical)
+          sstore.on_player_left(dup_name)
         end
         table.remove(roster.members, i)
       end

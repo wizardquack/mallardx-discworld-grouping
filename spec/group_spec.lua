@@ -261,6 +261,54 @@ describe("group roster — leader tracking", function()
   end)
 end)
 
+describe("group roster — self identity is case-insensitive", function()
+  -- Discworld lets players pick any capitalisation for their own name
+  -- ("aVocado", "AVOCADO", "McSporran"). char.info.capname carries that
+  -- exact form and set_self_name stores it verbatim, but every wire path
+  -- that names a player (status lines, `Arcane protection for X:-`
+  -- headers) title-cases through normalize(). When the capname isn't
+  -- title-case, the self row name and the normalized wire name diverge,
+  -- so a shields report for self spawns a duplicate stranger row and the
+  -- self chips never light up. Roster identity must be case-insensitive.
+
+  it("does not duplicate self when the capname is non-title-case", function()
+    local r = group.make()
+    r.on_you_joined("turtles")
+    r.set_self_name("aVocado")               -- capname from char.info
+    -- `group shields` block for self: header fires shield.cleared with the
+    -- capname spelling, tagged as a group member.
+    r.on_shield_cleared("aVocado", true)
+    local snap = r.snapshot()
+    assert.equals(1, #snap.members)          -- no stranger duplicate
+    assert.is_true(snap.members[1].is_self)
+    assert.equals("aVocado", snap.members[1].name)
+  end)
+
+  it("routes self shields to the self row for a non-title-case capname", function()
+    local r = group.make()
+    r.on_you_joined("turtles")
+    r.set_self_name("AVOCADO")
+    r.on_shield_cleared("AVOCADO", true)
+    r.on_shield_up("AVOCADO", "eff", { item = "Steelwing" })
+    local snap = r.snapshot()
+    assert.equals(1, #snap.members)
+    assert.is_true(snap.members[1].shields.eff.up)
+    assert.equals("Steelwing", snap.members[1].shields.eff.item)
+  end)
+
+  it("collapses a status line whose caps differ from the capname", function()
+    local r = group.make()
+    r.on_you_joined("turtles")
+    r.set_self_name("McSporran")
+    -- Verbose `group status` renders the self line; if the server echoes a
+    -- different case it must still map onto the one self row.
+    r.on_status_other("MCSPORRAN", "unhurt", "refreshed", false)
+    local snap = r.snapshot()
+    assert.equals(1, #snap.members)
+    assert.is_true(snap.members[1].is_self)
+  end)
+end)
+
 describe("group roster — verbose `group status` (real captures)", function()
   -- Replays the two real six-member `group status` dumps. In verbose mode
   -- every member (self included) appears in word form, so all lines flow
