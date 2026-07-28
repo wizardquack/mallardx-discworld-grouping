@@ -27,7 +27,7 @@ gmcp_access = ["char.info", "char.info.*"]
 match = ["discworld.starturtle.net:*"]
 
 [gmcp]
-advertise = ["char.info"]
+advertise = ["char.info 1"]
 
 [panels.group]
 title              = "Group"
