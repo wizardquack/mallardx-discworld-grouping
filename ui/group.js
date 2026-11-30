@@ -8,6 +8,7 @@ const titleEl          = document.getElementById("title");
 const refreshEl        = document.getElementById("refresh");
 const refreshShieldsEl = document.getElementById("refresh-shields");
 const emptyEl          = document.getElementById("empty");
+const headerEl         = document.getElementById("header");
 const rosterEl         = document.getElementById("roster");
 const inviteToastEl    = document.getElementById("invite-toast");
 const inviteNameEl     = document.getElementById("invite-name");
@@ -160,6 +161,10 @@ function render(roster) {
   // Show the group name on its own when known; fall back to a static
   // "Group" label otherwise. Avoids the redundant "Group: foo" prefix.
   titleEl.textContent = hasName ? roster.group_name : "Group";
+  // No group → no header at all: the panel is just the "Not in a group."
+  // note. The header (group name + refresh buttons) only earns its space
+  // once there is a group to name and refresh.
+  headerEl.hidden         = !grouped;
   refreshEl.hidden        = !grouped;
   refreshShieldsEl.hidden = !grouped;
   emptyEl.hidden   = grouped;

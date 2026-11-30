@@ -34,15 +34,21 @@ body {
   flex-direction: column;
 }
 
+/* A card, not a bar: inset, bordered and rounded to match the Vitals XP
+   card and Mallard's floating dock headers. Hidden entirely when not in a
+   group (see render() in group.js). */
 .header {
   flex: 0 0 auto;   /* pinned at top while .body scrolls */
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 6px 8px;
+  margin: 8px 8px 2px;
+  padding: 5px 6px 5px 10px;
   background: var(--header-bg);
-  border-bottom: 1px solid var(--border);
+  border: 1px solid var(--border);
+  border-radius: 4px;
 }
+.header[hidden] { display: none; }
 .title  { font-weight: bold; color: var(--fg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .spacer { flex: 1; }
 
@@ -179,15 +185,18 @@ body {
 
 /* ===== Invitation toast =====
    Pinned to the bottom of the panel — `body` is flex-column so this card
-   sits below the scrolling `.body` without overlaying any roster row. */
+   sits below the scrolling `.body` without overlaying any roster row.
+   Same inset, bordered, rounded card as .header. */
 .invite-toast {
   flex: 0 0 auto;
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 6px 8px;
+  margin: 2px 8px 8px;
+  padding: 5px 6px 5px 10px;
   background: var(--header-bg);
-  border-top: 1px solid var(--border);
+  border: 1px solid var(--border);
+  border-radius: 4px;
 }
 .invite-toast[hidden] { display: none; }
 .invite-toast-msg {
